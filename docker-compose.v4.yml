@@ -1,0 +1,40 @@
+# PP-DocLayoutV4 candidate image overlay
+# Build from the isolated source clone; production /home/xx/apps/turboocr is untouched.
+services:
+  turboocr-v4-candidate:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.gpu
+    image: turboocr:layout-v4-candidate
+    container_name: turboocr-layout-v4-candidate
+    entrypoint: ["/app/scripts/entrypoint.sh"]
+    command: ["./build/turboocr-server"]
+    ports:
+      - "18020:8000"
+      - "18021:50051"
+    environment:
+      OCR_MODEL: medium
+      DET_MAX_SIDE: "960"
+      DET_OPT_BATCH: "1"
+      PIPELINE_POOL_SIZE: "1"
+      TABLE_BACKEND: slanext
+      TRT_OPT_LEVEL: "3"
+      TURBO_OCR_CUDA_GRAPHS: "0"
+      MAX_BODY_MB: "512"
+      LAYOUT_ONNX: /home/ocr/.cache/turbo-ocr/models/layout_v4.onnx
+      LAYOUT_ENGINE_CACHE_NAMESPACE: layout-v4-candidate
+    shm_size: "2g"
+    volumes:
+      - turboocr-v4-trt-cache:/home/ocr/.cache/turbo-ocr
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    profiles: [v4]
+
+volumes:
+  turboocr-v4-trt-cache:
+    name: turboocr-v4-trt-cache

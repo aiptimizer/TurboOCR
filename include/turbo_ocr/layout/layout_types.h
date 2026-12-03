@@ -156,9 +156,13 @@ struct LayoutBox {
   int class_id = 0;
   float score = 0.0f;
   // Axis-aligned 4-corner box in the ORIGINAL input image's coordinate
-  // system. PP-DocLayoutV3 applies im_shape + scale_factor internally, so
-  // the model's output is already in original coordinates.
+  // system. For PP-DocLayoutV4 this is the AABB of `quad`; the optional
+  // quadrilateral below preserves the actual region geometry.
   Box box{};
+  // True V4 quadrilateral [tl,tr,br,bl] in original-image coordinates.
+  // `has_quad` is false for V3 boxes.
+  Box quad{};
+  bool has_quad = false;
   // Cross-reference ID emitted when layout detection is enabled. Default
   // -1 means "not assigned" and the serializer omits the field.
   int id = -1;

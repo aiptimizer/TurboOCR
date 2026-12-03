@@ -42,6 +42,14 @@ void cuda_fused_resize_normalize_layout(const GpuImage &src, float *dst_chw,
                                          int dst_w, int dst_h,
                                          cudaStream_t stream = 0);
 
+// PP-DocLayoutV4 uses RGB channel order while the legacy V3 layout export
+// consumes BGR. Keep this separate from the V3 function so the old model's
+// numerical contract remains unchanged.
+void cuda_fused_resize_normalize_layout_rgb(const GpuImage &src,
+                                            float *dst_chw,
+                                            int dst_w, int dst_h,
+                                            cudaStream_t stream = 0);
+
 // Sub-rect overload for cell-det. Resizes the sub-rect (rect_x, rect_y,
 // rect_w, rect_h) of `src` to dst_w × dst_h with `pixel / 255` normalization
 // (mean=0, std=1), BGR CHW. Implementation lives in src/table/kernels/.

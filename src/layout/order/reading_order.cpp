@@ -337,6 +337,20 @@ assign_reading_order(const std::vector<LayoutBox> &layout, int min_gap) {
   std::vector<int> result;
   if (layout.empty()) return result;
 
+  const bool has_native_v4_order = std::all_of(
+      layout.begin(), layout.end(), [](const LayoutBox &lb) {
+        return lb.has_quad && lb.read_order >= 0;
+      });
+  if (has_native_v4_order) {
+    std::vector<int> indices(layout.size());
+    std::iota(indices.begin(), indices.end(), 0);
+    std::stable_sort(indices.begin(), indices.end(), [&](int a, int b) {
+      return layout[static_cast<size_t>(a)].read_order <
+             layout[static_cast<size_t>(b)].read_order;
+    });
+    return indices;
+  }
+
   // Class-aware bucketing: header → body → footer/reference. Each bucket
   // gets its own XY-cut so multi-line headers and reference lists keep
   // their internal order. PaddleX's xycut_enhanced does the same — page

@@ -35,6 +35,11 @@ bin/libpdfium.so
 # ONNX Runtime native install — fetched via CMake FetchContent for local
 # CPU builds (the Dockerfile downloads its own copy at image build time).
 third_party/onnxruntime/
+
+# Locally extracted ONNX Runtime SDK (libs + headers) used when the upstream
+# release tarball cannot be fetched; never tracked — 300+ MB of binaries and
+# they belong to the base image, not to this repository.
+/ort-vendor/
 quantization/PaddleOCR/
 quantization/pretrained/
 quantization/output*/

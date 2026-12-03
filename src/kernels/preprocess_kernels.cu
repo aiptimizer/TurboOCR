@@ -121,6 +121,39 @@ void cuda_fused_resize_normalize_layout(const GpuImage &src, float *dst_chw,
   CUDA_CHECK(cudaGetLastError());
 }
 
+__global__ __launch_bounds__(256)
+void fused_resize_normalize_chw_rgb_kernel(
+    const uchar3 * __restrict__ src, int src_h, int src_w, int src_step,
+    float * __restrict__ dst_chw, int dst_h, int dst_w,
+    float scale_x, float scale_y) {
+  int dx = blockIdx.x * blockDim.x + threadIdx.x;
+  int dy = blockIdx.y * blockDim.y + threadIdx.y;
+  if (dx >= dst_w || dy >= dst_h) return;
+  float3 bgr = bilinear_sample_bgr((const unsigned char *)src, src_h, src_w,
+                                    src_step, scale_x, scale_y, dx, dy);
+  int idx = dy * dst_w + dx;
+  int plane = dst_h * dst_w;
+  // V4's inference.yml says BGR -> RGB, /255, CHW.
+  dst_chw[0 * plane + idx] = bgr.z * (1.0f / 255.0f);
+  dst_chw[1 * plane + idx] = bgr.y * (1.0f / 255.0f);
+  dst_chw[2 * plane + idx] = bgr.x * (1.0f / 255.0f);
+}
+
+void cuda_fused_resize_normalize_layout_rgb(const GpuImage &src,
+                                            float *dst_chw,
+                                            int dst_w, int dst_h,
+                                            cudaStream_t stream) {
+  const float scale_x = static_cast<float>(src.cols) / dst_w;
+  const float scale_y = static_cast<float>(src.rows) / dst_h;
+  dim3 block(32, 8);
+  dim3 grid((dst_w + block.x - 1) / block.x,
+            (dst_h + block.y - 1) / block.y);
+  fused_resize_normalize_chw_rgb_kernel<<<grid, block, 0, stream>>>(
+      (const uchar3 *)src.data, src.rows, src.cols, (int)src.step,
+      dst_chw, dst_h, dst_w, scale_x, scale_y);
+  CUDA_CHECK(cudaGetLastError());
+}
+
 // --- Batched Fused Resize + Normalize + CHW for Detection ---
 // Each image in the batch may have different source dimensions but all map
 // to the same dst_h x dst_w output plane. The batch index is blockIdx.z.

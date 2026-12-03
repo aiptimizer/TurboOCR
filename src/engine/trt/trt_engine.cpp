@@ -311,6 +311,13 @@ nvinfer1::Dims TrtEngine::tensor_shape(const std::string &name) const {
   return context_->getTensorShape(name.c_str());
 }
 
+bool TrtEngine::tensor_is_int64(const std::string &name) const noexcept {
+  if (!engine_) return false;
+  // TRT 10 removed ICudaEngine::getTensor() (no ITensor object on the engine
+  // any more); the dtype is queried directly by name.
+  return engine_->getTensorDataType(name.c_str()) == nvinfer1::DataType::kINT64;
+}
+
 void TrtEngine::probe_output_dims(const nvinfer1::Dims &input_dims,
                                    int &out_seq_len, int &out_num_classes) {
   if (!context_) [[unlikely]]

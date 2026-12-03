@@ -6,6 +6,11 @@ footer, etc. This is what makes the *router* possible — without layout, the
 pipeline has no way to know which boxes go to the recognizer, which go to the
 table backend, and which go to the formula backend.
 
+> **PP-DocLayoutV4** is supported through the same class: point `LAYOUT_ONNX` at
+> a V4 export and the adapter detects the six-tensor contract, decodes
+> quadrilaterals and derives reading order from the model's relation matrices.
+> V3 remains the default. See [layout-v4.md](layout-v4.md).
+
 ## Why this design — the split `enqueue` / `collect`
 
 PP-DocLayoutV3 is a DETR-family model with **data-dependent output shape**:

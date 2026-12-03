@@ -250,6 +250,7 @@ add_library(turbo_ocr_common STATIC
         src/decode/host_image_pool.cpp
     src/layout/order/reading_order.cpp
     src/layout/order/xy_cut.cpp
+    src/layout/order/v4_order_decode.cpp
     src/layout/blocks/match_unsorted.cpp
     src/layout/blocks/child_blocks.cpp
     src/layout/blocks/text_line_cluster.cpp
@@ -294,6 +295,7 @@ add_executable(turbo_ocr_tests
     tests/decode/test_image_dims.cpp
     tests/layout/test_xy_cut.cpp
     tests/layout/test_reading_order_buckets.cpp
+    tests/layout/test_v4_order_decode_standalone.cpp
     tests/layout/test_layout_blocks.cpp
     tests/layout/test_blocks_aggregate.cpp
     tests/common/test_logger_ratelimit.cpp
