@@ -1,9 +1,9 @@
 #pragma once
 
-// CUDA-free types for PP-DocLayoutV3 layout detection results. Lives in a
-// separate header from paddle_layout.h so that the JSON serializer — and
-// unit tests that don't link against CUDA — can include this without
-// dragging in <cuda_runtime.h> through cuda_ptr.h.
+// CUDA-free types for PP-DocLayoutV4 (with V3-compatible decoding) layout
+// detection results. Lives in a separate header from paddle_layout.h so that
+// the JSON serializer — and unit tests that don't link against CUDA — can
+// include this without dragging in <cuda_runtime.h> through cuda_ptr.h.
 
 #include <array>
 #include <string_view>
@@ -12,8 +12,8 @@
 
 namespace turbo_ocr::layout {
 
-// 25 class labels emitted by PP-DocLayoutV3. Order matches
-// ~/.paddlex/official_models/PP-DocLayoutV3/inference.yml label_list.
+// 25 class labels shared by PP-DocLayoutV3 and PP-DocLayoutV4. Order matches
+// the official layout label list.
 // Size is deduced via std::to_array so a mismatch between the comment and
 // the data can't silently leave a trailing empty slot.
 inline constexpr auto kLayoutLabels = std::to_array<std::string_view>({
@@ -116,7 +116,7 @@ inline constexpr bool is_nestable_class(int class_id) noexcept {
 // is_nestable_class, or the oversized-image filter. The full 25-label list is
 // pinned (not just the classes the post-processor references) so ANY relabel
 // or reorder is caught, not only the ones currently consumed.
-static_assert(kLayoutLabels.size() == 25, "PP-DocLayoutV3 has 25 layout classes");
+static_assert(kLayoutLabels.size() == 25, "PP-DocLayoutV3/V4 have 25 layout classes");
 static_assert(kLayoutLabels[0]  == "abstract",          "class_id 0 must be 'abstract'");
 static_assert(kLayoutLabels[1]  == "algorithm",         "class_id 1 must be 'algorithm'");
 static_assert(kLayoutLabels[2]  == "aside_text",        "class_id 2 must be 'aside_text'");
@@ -166,11 +166,9 @@ struct LayoutBox {
   // Cross-reference ID emitted when layout detection is enabled. Default
   // -1 means "not assigned" and the serializer omits the field.
   int id = -1;
-  // Read-order index emitted natively by PP-DocLayoutV3 (column 6 of each
-  // detection row); -1 when not provided. Kept straight from the model and
-  // NOT serialised — reading order is still derived geometrically by
-  // reading_order.cpp (class-bucketed XY-cut), so this only preserves the
-  // model's own ordering signal for any future consumer.
+  // Read-order index emitted by the selected layout model. V4 ranks are
+  // decoded from D²RO; V3 ranks come from its seventh output column. -1 means
+  // not provided and triggers the geometric fallback.
   int read_order = -1;
 
   // Text-line metadata populated by cluster_text_lines (a per-cell pre-

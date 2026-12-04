@@ -187,12 +187,13 @@ split_columns(const std::vector<int> &node,
   return groups;
 }
 
-// Reading order as predicted by the layout model itself (PP-DocLayoutV3's
-// read_order column) -- the ordering PaddleOCR-VL uses. Applies only when
-// every real box carries one; lines outside every box go right after the box
-// directly above them in the same column, else right before the one directly
-// below, else after the nearest. `by_layout` holds each box's lines in row
-// order. Returns false to fall back to the geometric cut.
+// Reading order as predicted by the selected layout model. PP-DocLayoutV4
+// uses D²RO; PP-DocLayoutV3 supplies the legacy per-box signal. The
+// class-bucketed XY-cut remains the fallback when native order is missing.
+// Applies only when every real box carries one; lines outside every box go
+// right after the box directly above them in the same column, else right before
+// the one directly below, else after the nearest. `by_layout` holds each box's
+// lines in row order. Returns false to fall back to the geometric cut.
 bool emit_model_order(const std::vector<OCRResultItem> &results,
                       const std::vector<LayoutBox> &layout,
                       const std::vector<std::vector<int>> &by_layout,
@@ -409,7 +410,7 @@ assign_reading_order_for_results(const std::vector<OCRResultItem> &results,
 
   // ----- Class-aware bucketing + augmented XY-cut over (layout ∪ orphans) ----
   //
-  // The PP-DocLayoutV3 layout model emits 25 classes. PaddleX's
+  // The V3/V4 layout models share 25 classes. PaddleX's
   // xycut_enhanced pipeline doesn't run all of them through one flat
   // XY-cut: page furniture (header / footer / footnote / reference /
   // vision_footnote) is hoisted out into top/bottom strata so it doesn't

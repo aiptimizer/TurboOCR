@@ -79,8 +79,8 @@ build the variables are `*_ONNX`; on the CPU build they are `*_MODEL`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `DISABLE_LAYOUT` | `0` | `1` skips loading PP-DocLayoutV3 entirely (smaller startup, ~300–500 MB less VRAM, no `?layout=1`). CLI: `--disable-layout`. |
-| `LAYOUT_ONNX` | `models/layout/layout.onnx` | Layout-detection model path. CLI: `--layout-onnx`. |
+| `DISABLE_LAYOUT` | `0` | `1` skips loading PP-DocLayoutV4 entirely (smaller startup, ~300–500 MB less VRAM, no `?layout=1`). CLI: `--disable-layout`. |
+| `LAYOUT_ONNX` | `models/layout/layout.onnx` (PP-DocLayoutV4) | Layout-detection model path. Set this to a V3 graph for compatibility. CLI: `--layout-onnx`. |
 | `LAYOUT_TRT` | *(unset)* | Pre-built layout TensorRT engine (GPU only); overrides the `LAYOUT_ONNX` JIT build. CLI: `--layout-trt`. |
 | `LAYOUT_MERGE_MODE` | `all` | How nested layout boxes are reconciled. `all` (default) keeps every box, so formulas/tables/titles the model nests inside a larger region are never dropped. `outer` keeps the outer regions and drops boxes nested inside them; `inner` keeps the innermost boxes and drops the pure containers. The old `large`/`small`/`union` names are still accepted as deprecated aliases of `outer`/`inner`/`all`. `outer` collapses **forms**, where every field sits inside an outer frame — use `all` or `inner` there. |
 

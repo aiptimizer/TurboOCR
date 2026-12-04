@@ -41,7 +41,9 @@ ${MODELS_RELEASE_URL}/rec_tiny.onnx   →  models/rec_tiny.onnx   (default tier)
 ${MODELS_RELEASE_URL}/keys.txt        →  models/keys.txt
 ${MODELS_RELEASE_URL}/keys_tiny.txt   →  models/keys_tiny.txt
 ${MODELS_RELEASE_URL}/cls.onnx        →  models/cls.onnx
-${MODELS_RELEASE_URL}/layout.onnx     →  models/layout/layout.onnx
+# PP-DocLayoutV4 is fetched from the pinned PaddlePaddle ONNX repository.
+# Its fixed URL + SHA256 are in scripts/fetch_release_models.sh.
+${LAYOUT_MODEL_URL}                     →  models/layout/layout.onnx
 ${MODELS_RELEASE_URL}/doc_ori.onnx    →  models/doc_ori.onnx
 ```
 

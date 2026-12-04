@@ -117,7 +117,7 @@ These are read by the server itself and apply to both Dockerfiles:
 | `TURBO_OCR_HOST` | `0.0.0.0` | HTTP bind address. |
 | `TURBO_OCR_PORT` | `8080`   | HTTP backend port (nginx proxies `8000` → `8080`). |
 | `TURBO_OCR_GRPC_PORT` | `50051` | gRPC bind port. |
-| `DISABLE_LAYOUT` | unset | Skip loading PP-DocLayoutV3 (smaller startup, no `?layout=1`). |
+| `DISABLE_LAYOUT` | unset | Skip loading PP-DocLayoutV4 (smaller startup, no `?layout=1`). |
 | `MAX_IMAGE_DIM` | `16384` | Pre/post-decode dimension cap (clamped `[64, 65535]`). |
 | `MAX_PDF_PAGES` | `2000` | Hard cap on `/ocr/pdf` page count. |
 | `OCR_MODEL` | `tiny` | Recognizer tier / language: `tiny`/`small`/`medium` (Latin+Chinese+Japanese) or `arabic`/`eslav`/`korean`/`thai`/`greek`. |

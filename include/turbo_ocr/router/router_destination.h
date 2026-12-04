@@ -11,13 +11,13 @@ enum class Destination : uint8_t {
   Skip = 3,
 };
 
-// Static class-id → default Destination LUT (25 PP-DocLayoutV3 labels
-// from layout_types.h, plus the SupplementaryRegion sentinel). The
-// `score` parameter is part of the signature so callers carrying a
-// confidence can pass it without an extra hop; the static default
-// itself depends only on class_id. Image/chart/seal default to Skip —
-// the Text-fallback for figure-embedded captions lives in `route()`
-// because it depends on OverlapStats which this header doesn't see.
+// Static class-id → default Destination LUT (25 labels shared by the
+// PP-DocLayoutV3/V4 contracts from layout_types.h, plus the SupplementaryRegion
+// sentinel). The `score` parameter is part of the signature so callers carrying
+// a confidence can pass it without an extra hop; the static default itself
+// depends only on class_id. Image/chart/seal default to Skip — the Text-fallback
+// for figure-embedded captions lives in `route()` because it depends on
+// OverlapStats which this header doesn't see.
 [[nodiscard]] inline constexpr Destination
 destination_for(int class_id, float /*score*/) noexcept {
   switch (class_id) {

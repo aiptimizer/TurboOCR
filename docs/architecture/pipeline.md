@@ -87,7 +87,7 @@ indexing order every downstream stage uses.
 
 Only when `use_layout_ && want_layout`. Records `det_only_event_` on
 the caller stream, then `cudaStreamWaitEvent` makes `layout_stream_`
-wait on it. PP-DocLayoutV3 enqueues async on `layout_stream_` and
+wait on it. PP-DocLayoutV4 enqueues async on `layout_stream_` and
 overlaps with cls + rec — the host-side `collect()` is deferred until
 after rec returns.
 
@@ -158,7 +158,7 @@ double-count.
 When `want_reading_order=true` and a non-empty layout exists,
 `assign_layout_ids()` maps each result to its owning cell and
 `assign_reading_order_for_results()` orders the layout regions by the
-reading order PP-DocLayoutV3 predicts for them (as PaddleOCR-VL does),
+reading order the selected layout model predicts for them (D²RO for V4; V3 order when a V3 graph is selected), as PaddleOCR-VL does,
 keeping stacked paragraphs of one column top to bottom; lines outside
 every region go after the region directly above them. When the model's
 order is missing or degenerate, PaddleX's XY-cut runs instead, splitting

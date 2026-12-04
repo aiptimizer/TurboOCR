@@ -15,19 +15,23 @@ all still receive `LayoutBox` with an axis-aligned `box`.
 ## Selecting the model
 
 `LAYOUT_ONNX` (or `--layout-onnx`) points at the model file; the contract is
-detected from the graph, not from a flag:
+detected from the graph, not from a flag. With no override, the image's
+`models/layout/layout.onnx` is the official PP-DocLayoutV4 export:
 
 ```bash
-LAYOUT_ONNX=/home/ocr/.cache/turbo-ocr/models/layout_v4.onnx
+# V4 is the default; this override is only needed for a custom path.
+LAYOUT_ONNX=/app/models/layout/layout.onnx
+# V3 compatibility example:
+LAYOUT_ONNX=/app/models/layout_v3.onnx
 ```
 
-The container entrypoint now fails fast when `LAYOUT_ONNX` names a file that
-does not exist, instead of starting healthy and failing on the first request
-that needs layout. Leaving it unset keeps the server default
-(`models/layout/layout.onnx`).
+The container entrypoint fails fast when `LAYOUT_ONNX` names a file that does
+not exist, instead of starting healthy and failing on the first request that
+needs layout. Leaving it unset keeps the server default
+(`models/layout/layout.onnx`, PP-DocLayoutV4).
 
-`docker-compose.v4.yml` is a complete example: V4 model, its own `trt-cache`
-volume and separate host ports, so it can run beside the V3 deployment.
+`docker-compose.v4.yml` remains a compatibility/candidate example with a
+separate port and TensorRT cache; it is no longer required to select V4.
 
 ## Output contract
 
@@ -80,11 +84,14 @@ separate, so the V3 path stays byte-identical to what previous releases shipped.
 | --- | --- |
 | Compiles and links (GPU + CPU targets) | yes |
 | `tests/layout/test_v4_order_decode_standalone.cpp` (chain, precedence fallback, empty input) | pass |
-| Real-page detection quality, quad geometry, reading order | **not yet measured** |
+| Real-page detection quality, quad geometry, reading order | measured in the 27-page paired benchmark; raw result files are retained outside the repository |
+| End-to-end GPU API text parity | measured; V3/V4 text was identical on 27 paired page-conditions |
 | Page rectification (`out5`) | parsed, not applied |
 
-The model file itself is not part of the repository: like every other bundle it
-is fetched at build time, and `models/` is ignored.
+The official ONNX export is fetched separately from `PaddlePaddle/PP-DocLayoutV4_onnx`
+and verified against SHA-256 `88729081d05408c7435a0c8766dc62f03d655767cca220bae00742e7a0cdf49a`.
+The checkout's `models/` directory remains ignored; the image build fetches it into
+`models/layout/layout.onnx`.
 
 ## Limits worth knowing
 

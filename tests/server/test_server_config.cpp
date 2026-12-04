@@ -95,6 +95,7 @@ TEST_CASE("from_env defaults are sane (GPU)", "[server_config]") {
   // det_tiny.onnx (not the shared det.onnx, which backs only the V5Lang rows).
   CHECK(c.det_onnx == "models/det_tiny.onnx");
   CHECK(c.cls_onnx == "models/cls.onnx");
+  CHECK(c.layout_onnx == "models/layout/layout.onnx");
   CHECK_FALSE(c.disable_angle_cls);
   CHECK_FALSE(c.layout_disabled);
   CHECK_FALSE(c.default_pdf_mode_was_set);

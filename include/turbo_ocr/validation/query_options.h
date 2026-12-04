@@ -85,8 +85,8 @@ parse_query_options(const drogon::HttpRequestPtr &req,
     // returns LAYOUT_DISABLED — the code docs/api/http.md documents.
     // Malformed values stay INVALID_PARAMETER.
     return {"Layout requested but the layout model is not loaded. "
-            "Either models/layout/layout.onnx is missing from the "
-            "image, or the server was started with DISABLE_LAYOUT=1.",
+            "Either models/layout/layout.onnx (PP-DocLayoutV4) is missing "
+            "from the image, or the server was started with DISABLE_LAYOUT=1.",
             "LAYOUT_DISABLED"};
   }
 

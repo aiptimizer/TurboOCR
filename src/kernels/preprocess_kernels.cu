@@ -96,7 +96,8 @@ void cuda_fused_resize_normalize_det(const GpuImage &src, float *dst_chw,
   CUDA_CHECK(cudaGetLastError());
 }
 
-// --- Fused Resize + Normalize for PP-DocLayoutV3 ---
+// Fused Resize + Normalize for PP-DocLayoutV3/V4. The V4 path consumes RGB;
+// the V3 path retains its original BGR preprocessing.
 // Same kernel as det, but with mean=[0,0,0] and std=[1,1,1]. The model's
 // inference.yml specifies `NormalizeImage {mean: [0,0,0], std: [1,1,1],
 // norm_type: none}` + `Permute`, which is exactly `pixel / 255` in CHW order.

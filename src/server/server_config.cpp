@@ -218,8 +218,6 @@ ServerConfig ServerConfig::from_env_and_cli(int argc, char **argv,
   c.cls_onnx    = classification::resolve_cls_shorthand(
       env_or(cls_env, "models/cls.onnx"));
   c.cls_all_boxes = env_bool_strict("CLS_ALL_BOXES", false, c.errors);
-  // Keep V3 as the default; a candidate deployment can select V4 through
-  // LAYOUT_ONNX without changing the production image or model bundle.
   c.layout_onnx = env_or("LAYOUT_ONNX", "models/layout/layout.onnx");
   c.doc_ori_onnx = env_or("DOC_ORI_ONNX", "models/doc_ori.onnx");
   if (env_present("LAYOUT_TRT"))

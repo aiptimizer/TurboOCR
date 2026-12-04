@@ -12,10 +12,10 @@
 
 namespace turbo_ocr::layout {
 
-// GPU layout detector using PP-DocLayoutV3 or PP-DocLayoutV4 via TensorRT
+// GPU layout detector using PP-DocLayoutV4 by default, with the original
+// PP-DocLayoutV3 contract still supported through the same adapter.
 // (fp16, dynamic batch). The contract is selected from the model's output
 // tensors at load time; V3 remains byte-compatible with the existing path.
-//
 // Usage is split into two phases so the CPU doesn't have to block in the
 // middle of OcrPipeline::run():
 //

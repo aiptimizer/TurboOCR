@@ -212,7 +212,7 @@ bool TrtEngine::infer_dynamic(const nvinfer1::Dims &input_dims,
     }
     last_input_dims_ = input_dims;
   }
-  // PP-DocLayoutV3 (and any future multi-input model) has more than one
+  // PP-DocLayoutV4/V3 (and any future multi-input model) has more than one
   // dynamic-shape input. If a caller forgets to set one, enqueueV3 silently
   // produces garbage output with no error, so guard the dispatch.
   if (!context_->allInputDimensionsSpecified()) [[unlikely]]
@@ -289,7 +289,7 @@ bool TrtEngine::set_input_shape(const std::string &name,
 bool TrtEngine::execute(cudaStream_t stream) {
   if (!context_) [[unlikely]]
     return false;
-  // PP-DocLayoutV3 (and any future multi-input model) has more than one
+  // PP-DocLayoutV4/V3 (and any future multi-input model) has more than one
   // dynamic-shape input. If a caller forgets to set one, enqueueV3 silently
   // produces garbage output with no error, so guard the dispatch.
   if (!context_->allInputDimensionsSpecified()) [[unlikely]]

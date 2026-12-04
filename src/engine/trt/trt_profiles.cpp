@@ -67,10 +67,23 @@ bool add_optimization_profiles(nvinfer1::IBuilder &builder,
       profile_added_in_branch = true;
     }
   } else if (type == "layout") {
-    // PP-DocLayoutV3 has 3 inputs: image [B,3,800,800], im_shape [B,2],
-    // scale_factor [B,2]. paddle2onnx does not guarantee input ordering, so
-    // dispatch by name. Batch profile: min=1, opt=4, max=8 (measured sweet
-    // spot on RTX 5090: 1.18 ms / image at B=4).
+    // PP-DocLayoutV3/V4 both use three inputs at 800×800. V4's six-output
+    // graph has a [M,10] quadrilateral tensor; on the 6-GiB production GPU a
+    // dynamic batch-8 V4 execution context needs ~1.58 GiB activation memory
+    // and cannot coexist with the medium OCR pipeline. Keep V3's historical
+    // dynamic profile, but constrain V4 to batch 1.
+    bool is_v4 = false;
+    for (int i = 0; i < network.getNbOutputs(); ++i) {
+      const auto *out = network.getOutput(i);
+      const auto dims = out->getDimensions();
+      if (dims.nbDims == 2 && dims.d[1] == 10) {
+        is_v4 = true;
+        break;
+      }
+    }
+    const int layout_opt_batch = is_v4 ? 1 : 4;
+    const int layout_max_batch = is_v4 ? 1 : 8;
+    // Dispatch by input name because paddle2onnx does not guarantee ordering.
     for (int i = 0; i < network.getNbInputs(); ++i) {
       auto *in = network.getInput(i);
       std::string name = in->getName();
@@ -78,16 +91,16 @@ bool add_optimization_profiles(nvinfer1::IBuilder &builder,
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kMIN,
             nvinfer1::Dims4{1, 3, 800, 800});
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kOPT,
-            nvinfer1::Dims4{4, 3, 800, 800});
+            nvinfer1::Dims4{layout_opt_batch, 3, 800, 800});
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kMAX,
-            nvinfer1::Dims4{8, 3, 800, 800});
+            nvinfer1::Dims4{layout_max_batch, 3, 800, 800});
       } else if (name == "im_shape" || name == "scale_factor") {
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kMIN,
             nvinfer1::Dims2{1, 2});
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kOPT,
-            nvinfer1::Dims2{4, 2});
+            nvinfer1::Dims2{layout_opt_batch, 2});
         profile->setDimensions(name.c_str(), nvinfer1::OptProfileSelector::kMAX,
-            nvinfer1::Dims2{8, 2});
+            nvinfer1::Dims2{layout_max_batch, 2});
       } else {
         std::cerr << "[TRT] Unexpected input for layout model: " << name << '\n';
         return false;

@@ -11,9 +11,8 @@ namespace turbo_ocr::server {
 
 namespace {
 
-// Layout (on by default): a missing layout.onnx soft-disables the stage —
-// the model is optional tooling, unlike the explicitly-configured backends
-// below.
+// PP-DocLayoutV4 is the default layout stage. A missing model still
+// soft-disables layout for CPU builds, matching the optional-stage contract.
 bool load_layout(pipeline::CpuPipelinePool &pool, int pool_size,
                  const ServerConfig &cfg) {
   if (cfg.layout_disabled) {
