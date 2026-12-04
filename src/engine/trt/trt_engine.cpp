@@ -212,7 +212,7 @@ bool TrtEngine::infer_dynamic(const nvinfer1::Dims &input_dims,
     }
     last_input_dims_ = input_dims;
   }
-  // PP-DocLayoutV3 (and any future multi-input model) has more than one
+  // PP-DocLayoutV4/V3 (and any future multi-input model) has more than one
   // dynamic-shape input. If a caller forgets to set one, enqueueV3 silently
   // produces garbage output with no error, so guard the dispatch.
   if (!context_->allInputDimensionsSpecified()) [[unlikely]]
@@ -289,7 +289,7 @@ bool TrtEngine::set_input_shape(const std::string &name,
 bool TrtEngine::execute(cudaStream_t stream) {
   if (!context_) [[unlikely]]
     return false;
-  // PP-DocLayoutV3 (and any future multi-input model) has more than one
+  // PP-DocLayoutV4/V3 (and any future multi-input model) has more than one
   // dynamic-shape input. If a caller forgets to set one, enqueueV3 silently
   // produces garbage output with no error, so guard the dispatch.
   if (!context_->allInputDimensionsSpecified()) [[unlikely]]
@@ -309,6 +309,13 @@ nvinfer1::Dims TrtEngine::tensor_shape(const std::string &name) const {
   if (!context_) [[unlikely]]
     return {};
   return context_->getTensorShape(name.c_str());
+}
+
+bool TrtEngine::tensor_is_int64(const std::string &name) const noexcept {
+  if (!engine_) return false;
+  // TRT 10 removed ICudaEngine::getTensor() (no ITensor object on the engine
+  // any more); the dtype is queried directly by name.
+  return engine_->getTensorDataType(name.c_str()) == nvinfer1::DataType::kINT64;
 }
 
 void TrtEngine::probe_output_dims(const nvinfer1::Dims &input_dims,

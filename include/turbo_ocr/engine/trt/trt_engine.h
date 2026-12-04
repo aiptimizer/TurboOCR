@@ -80,6 +80,8 @@ public:
   // Query a tensor's current shape (reflects last set_input_shape() calls).
   [[nodiscard]] nvinfer1::Dims tensor_shape(const std::string &name) const;
 
+  [[nodiscard]] bool tensor_is_int64(const std::string &name) const noexcept;
+
   // ── Baked CUDA graphs ───────────────────────────────────────────────────
   //
   // A graph is recorded ONCE at warmup on a dedicated execution context that

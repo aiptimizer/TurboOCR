@@ -1,7 +1,8 @@
 #!/bin/bash
-# Pre-bake every supported model bundle into /app/models/ at Docker build
-# time, pulling from the TurboOCR GitHub Release and verifying SHA256.
-#
+# Fetch the official PP-DocLayoutV4 ONNX model from PaddlePaddle's pinned
+# Hugging Face repository. Unlike the OCR release assets, this model is
+# verified by its own fixed SHA-256 below.
+
 # Output layout (matches what the server reads at startup):
 #   /app/models/
 #     det.onnx + rec.onnx + keys.txt            # PP-OCRv6 medium (flat default)
@@ -13,7 +14,7 @@
 #     rec/arabic/{rec.onnx, dict.txt}
 #     rec/korean/{rec.onnx, dict.txt}
 #     rec/thai/{rec.onnx, dict.txt}
-#     layout/layout.onnx                        # PP-DocLayoutV3 (?layout=1)
+#     layout/layout.onnx                        # PP-DocLayoutV4 (?layout=1)
 #     doc_ori.onnx                              # autorotate (variant release)
 
 set -euo pipefail
@@ -25,6 +26,13 @@ set -euo pipefail
 # the GitHub release vanishes or rate-limits. Empty fallback = primary only.
 MODELS_RELEASE_URL="${MODELS_RELEASE_URL:-https://github.com/aiptimizer/TurboOCR/releases/download/models-v3.0.0-ppocrv6}"
 MODELS_RELEASE_URL_FALLBACK="${MODELS_RELEASE_URL_FALLBACK:-}"
+# PP-DocLayoutV4 is published by PaddlePaddle as a separate ONNX model
+# repository, not as one of the OCR release assets. Keep the URL and digest
+# explicit so the default model is reproducible and mirrorable without relying
+# on a mutable model tag.
+LAYOUT_MODEL_URL="${LAYOUT_MODEL_URL:-https://huggingface.co/PaddlePaddle/PP-DocLayoutV4_onnx/resolve/70eac53301e3c064b848e7c9ec89b30a6f8d65ff/inference.onnx}"
+LAYOUT_MODEL_URL_FALLBACK="${LAYOUT_MODEL_URL_FALLBACK:-}"
+LAYOUT_MODEL_SHA256="88729081d05408c7435a0c8766dc62f03d655767cca220bae00742e7a0cdf49a"
 OUT="${OUT:-models}"
 
 mkdir -p "$OUT"
@@ -53,6 +61,21 @@ fetch_asset() {
   return 1
 }
 
+fetch_url() {
+  local url=$1 dest=$2 mirror="${3:-$LAYOUT_MODEL_URL_FALLBACK}"
+  if wget --tries=3 --timeout=60 --retry-connrefused -nv "$url" -O "$dest"; then
+    return 0
+  fi
+  if [[ -n "$mirror" ]]; then
+    echo "    primary failed for $url, trying mirror" >&2
+    if wget --tries=3 --timeout=60 --retry-connrefused -nv "$mirror" -O "$dest"; then
+      return 0
+    fi
+  fi
+  echo "    ERROR: could not download model from primary or mirror" >&2
+  return 1
+}
+
 SUMS_FILE="$OUT/SHA256SUMS.release.txt"
 fetch_asset "SHA256SUMS.txt" "$SUMS_FILE"
 
@@ -67,6 +90,22 @@ fetch_verified() {
   actual=$(sha256sum "${target}.part" | awk '{print $1}')
   [[ "$actual" != "$expected" ]] && {
     echo "    ERROR: sha256 mismatch for $asset" >&2
+    echo "      expected: $expected" >&2
+    echo "      actual:   $actual" >&2
+    rm -f "${target}.part"
+    exit 1
+  }
+  mv "${target}.part" "$target"
+}
+
+fetch_fixed_verified() {
+  local url=$1 target=$2 expected=$3
+  echo "  $url -> $target"
+  fetch_url "$url" "${target}.part"
+  local actual
+  actual=$(sha256sum "${target}.part" | awk '{print $1}')
+  [[ "$actual" != "$expected" ]] && {
+    echo "    ERROR: sha256 mismatch for $(basename "$target")" >&2
     echo "      expected: $expected" >&2
     echo "      actual:   $actual" >&2
     rm -f "${target}.part"
@@ -109,9 +148,11 @@ else
   rm -f "$OUT/cls_x1_0.onnx.part"
 fi
 
-# PP-DocLayoutV3 (~124 MB) — required for ?layout=1 endpoints.
+# PP-DocLayoutV4 (~131 MiB) — the default layout model for ?layout=1.
+# This is the official PaddlePaddle ONNX export; the fixed digest is checked
+# independently because it is not part of the OCR release checksum ledger.
 mkdir -p "$OUT/layout"
-fetch_verified "layout.onnx" "$OUT/layout/layout.onnx"
+fetch_fixed_verified "$LAYOUT_MODEL_URL" "$OUT/layout/layout.onnx" "$LAYOUT_MODEL_SHA256"
 
 # Retained PP-OCRv5 scripts (nested layout) with no PP-OCRv6 equivalent.
 LANGS=(greek eslav arabic korean thai)

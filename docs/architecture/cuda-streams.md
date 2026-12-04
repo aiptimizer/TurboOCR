@@ -8,7 +8,7 @@ TurboOCR uses **five named CUDA streams plus six CUDA events** to fan computatio
 |---|---|---|---|
 | caller `stream` | per request | upload + det + cls | yes |
 | `rec_stream_` | `init()` — `ocr_pipeline.cpp:135` | recognition | yes |
-| `layout_stream_` | `load_layout_model()` — `ocr_pipeline.cpp:327` | PP-DocLayoutV3 | when layout loaded |
+| `layout_stream_` | `load_layout_model()` — `ocr_pipeline.cpp:327` | PP-DocLayoutV4 (V3-compatible adapter) | when layout loaded |
 | `table_stream_` | `load_router_models()` — `ocr_pipeline.cpp:168` / `181` | SLANet-Plus encode + host GRU decode | no |
 | `formula_stream_` | `load_router_models()` — `ocr_pipeline.cpp:203` | FormulaNet enc + MTP | no |
 

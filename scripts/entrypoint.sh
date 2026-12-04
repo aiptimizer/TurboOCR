@@ -32,6 +32,17 @@ if [[ -n "${SELECTED_SCRIPT}" ]] && grep -qw "${SELECTED_SCRIPT}" <<<"${RETAINED
   fi
 fi
 
+# Fail fast when a layout model is named explicitly (PP-DocLayoutV3 or V4):
+# the server would otherwise come up healthy and only fail on the first request
+# that needs layout. Unset keeps the server default.
+if [[ -n "${LAYOUT_ONNX:-}" ]]; then
+  if [[ ! -f "$LAYOUT_ONNX" ]]; then
+    echo "[entrypoint] FATAL: LAYOUT_ONNX does not exist: $LAYOUT_ONNX" >&2
+    exit 1
+  fi
+  echo "[entrypoint] using layout model: $LAYOUT_ONNX"
+fi
+
 # Render nginx config from template — substitutes ${MAX_BODY_MB} so the
 # proxy and the C++ servers (which both read MAX_BODY_MB at startup) agree
 # on the body cap (default 100 to match historical behaviour), and the

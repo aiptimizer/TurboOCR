@@ -66,19 +66,19 @@ GpuStages load_gpu_stages(const ServerConfig &cfg) {
     s.cls_model.clear();
     TOCR_LOG_INFO("Angle classification disabled via DISABLE_ANGLE_CLS=1");
   }
-
-  // Optional PP-DocLayoutV3 stage. ON by default — users can disable with
-  // DISABLE_LAYOUT=1 to save ~300-500 MB VRAM.
+  // PP-DocLayoutV4 is the default layout stage. V3 remains available through
+  // LAYOUT_ONNX or a pre-built LAYOUT_TRT compatibility engine.
   if (!cfg.layout_disabled) {
     if (cfg.layout_trt && !cfg.layout_trt->empty()) {
       s.layout_model = *cfg.layout_trt;
       TOCR_LOG_INFO("Layout detection enabled", "engine", std::string_view(s.layout_model));
     } else {
-      // Layout ONNX is optional — soft-disable with a warning if missing
-      // rather than hard-failing, so installs without layout still serve.
+      // Layout ONNX is normally baked as PP-DocLayoutV4; soft-disable with a
+      // warning if a custom compatibility path is missing rather than
+      // hard-failing installs that intentionally omit layout.
       s.layout_model = turbo_ocr::engine::ensure_trt_engine(cfg.layout_onnx, "layout");
       if (s.layout_model.empty()) {
-        TOCR_LOG_WARN("Layout model (layout.onnx) not found; layout stage will be disabled");
+        TOCR_LOG_WARN("PP-DocLayoutV4 model (layout.onnx) not found; layout stage will be disabled");
       } else {
         TOCR_LOG_INFO("Layout detection enabled");
       }

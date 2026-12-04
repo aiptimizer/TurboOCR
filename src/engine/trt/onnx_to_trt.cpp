@@ -106,15 +106,14 @@ static bool build_engine(const std::string &onnx_path,
 
   auto config = std::unique_ptr<nvinfer1::IBuilderConfig>(
       builder->createBuilderConfig());
-  // Layout needs more workspace than det/rec/cls because PP-DocLayoutV3 is a
-  // DETR-family model with large attention matmuls; 1 GB is fine for the
-  // others. Det workspace scales with DET_MAX_SIDE: at 4096 the activation
-  // tensors are ~17× larger than at 960, so 1 GB can be tight. Capped at
-  // 4 GB (same ceiling as layout) so even 4096-side builds fit on a 16 GB
-  // card alongside rec/cls/layout.
+  // Layout needs more workspace than det/rec/cls because PP-DocLayoutV4
+  // uses the RT-DETR attention stack; V3 uses the same budget. 1 GB is fine
+  // for the other heads. Det workspace scales with DET_MAX_SIDE: at 4096 the
+  // activation tensors are ~17× larger than at 960, so 1 GB can be tight.
+  // Capped at 4 GB so even large builds fit on a 16 GB card alongside rec/cls.
   size_t workspace_bytes;
   if (type == "layout") {
-    workspace_bytes = 4ULL << 30;          // 4 GiB (PP-DocLayoutV3 DETR attention)
+    workspace_bytes = 4ULL << 30;          // 4 GiB (PP-DocLayoutV4 RT-DETR attention)
   } else if (type == "slanext_encoder") {
     workspace_bytes = 2ULL << 30;          // 2 GiB (PP-LCNet CNN encoder, 488²)
   } else if (type == "det") {

@@ -7,12 +7,13 @@ the inputs (inventory + checksum command) without performing any network action.
 
 ## 1. Why this is needed
 
-`models/` is gitignored (9.9 GB) and fetched at build time by
-`scripts/fetch_release_models.sh` from a GitHub Release. The release base —
+`models/` is gitignored (9.9 GB) and fetched at build time. The OCR release base —
 `https://github.com/aiptimizer/TurboOCR/releases/download/models-v3.0.0-ppocrv6`
-— is now **published** (OCR tiers + cls + layout + doc_ori + legacy scripts +
-SLANet-Plus table + both formula models, with `SHA256SUMS.txt`). This doc records
-how that bundle is assembled; a clean `-DFETCH_MODELS=ON` build fetches + verifies it.
+— publishes the OCR tiers, classifier, doc-orientation model, legacy scripts,
+SLANet-Plus table and formula models, with `SHA256SUMS.txt`. PP-DocLayoutV4 is
+fetched separately from PaddlePaddle's pinned ONNX repository by the same script.
+This doc records how that bundle is assembled; a clean `-DFETCH_MODELS=ON` build
+fetches and verifies all assets.
 
 The fetch script already supports a **mirror fallback** and per-asset **SHA256
 verification**, so re-hosting only requires (a) somewhere to put the bytes and
@@ -30,13 +31,18 @@ else on disk is provenance/experimental and should be **excluded** from a releas
 | OCR small tier | `det_small.onnx`, `rec_small.onnx` | ~30 MB |
 | OCR medium tier | `det.onnx`, `rec.onnx`, `keys.txt` | ~134 MB |
 | Angle classifier | `cls.onnx` | ~1 MB |
-| Layout | `layout/layout.onnx` (PP-DocLayoutV3) | ~124 MB |
+| Layout | `layout/layout.onnx` (PP-DocLayoutV4) | ~131 MiB |
+| Layout source | Pinned PaddlePaddle `PP-DocLayoutV4_onnx` ONNX export | SHA-256 verified by fetch script |
 | Autorotate | `doc_ori.onnx` | ~6.5 MB |
 | Table (SLANet-Plus) | `table/slanext_encoder/{SLANeXt_wired_encoder.onnx, SLANeXt_wired_decoder.bin, SLANeXt_dict_infer.txt}` | ~8 MB |
 | Formula (PP-FormulaNet-S) | `formula/ppformulanet_s/{fast/{encoder,prep,step_batched}.onnx (GPU, required), inference_trt.onnx (CPU build), tokenizer.json}` | ~530 MB |
 | Formula (plus-M, Chinese) | `formula/ppformulanet_plus_m/{encoder,prep,decoder_step,decoder_step_384}.onnx` (tokenizer shared with -S) | ~850 MB |
 | **Subtotal (local, no VL)** | | **~1.7 GB** |
 | External VL (hybrid only) | `vlm/paddleocr_vl_1_6/` (PaddleOCR-VL-1.6-0.9B) | ~1.8 GB |
+
+> The layout asset is fetched from the pinned PaddlePaddle ONNX repository by
+> `scripts/fetch_release_models.sh`; it is not an asset in the OCR release.
+
 
 **Deliberately excluded** (on disk but not loaded by the default pipeline; do not
 upload):
@@ -67,6 +73,11 @@ upload):
   same flattening (e.g. `slanext_wired_encoder.onnx`, `ppformulanet_s_trt.onnx`).
 
 ## 4. Procedure (to run later, with explicit approval — NOT now)
+
+The following release-republishing procedure remains historical planning material;
+PP-DocLayoutV4 is now consumed directly from the pinned PaddlePaddle ONNX URL
+above, so it must not be copied into the OCR GitHub release without a separate
+model-release decision.
 
 1. **Stage the essential set** into a flat directory:
    ```bash
@@ -120,11 +131,8 @@ fetch_verified "ppformulanet_s_tokenizer.json" "$OUT/formula/ppformulanet_s/toke
 
 ## 6. Alternative host (if GitHub is unsuitable)
 
-A Hugging Face model repo handles multi-GB files natively (LFS), has no 2 GiB
-per-file ceiling, and gives a stable CDN URL. The fetch script's
-`MODELS_RELEASE_URL` already accepts "any HTTP base that hosts the same asset
-names + SHA256SUMS.txt", so an HF `resolve/main` base drops in with zero code
-change. Recommended for the VL weights specifically.
+`LAYOUT_MODEL_URL` already accepts an explicit mirror URL for the pinned model file.
+Do not use `MODELS_RELEASE_URL` for the PP-DocLayoutV4 asset.
 
 ## 7. Verification (after a real upload)
 

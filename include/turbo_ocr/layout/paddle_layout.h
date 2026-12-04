@@ -12,8 +12,10 @@
 
 namespace turbo_ocr::layout {
 
-// GPU layout detector using PP-DocLayoutV3 via TensorRT (fp16, dynamic batch).
-//
+// GPU layout detector using PP-DocLayoutV4 by default, with the original
+// PP-DocLayoutV3 contract still supported through the same adapter.
+// (fp16, dynamic batch). The contract is selected from the model's output
+// tensors at load time; V3 remains byte-compatible with the existing path.
 // Usage is split into two phases so the CPU doesn't have to block in the
 // middle of OcrPipeline::run():
 //
@@ -92,7 +94,28 @@ private:
   CudaHostPtr<float>   h_im_shape_;   // [1, 2]
   CudaHostPtr<float>   h_scale_factor_; // [1, 2]
 
+  // Detection output contract selected at load time.
+  enum class Contract { V3, V4 };
+  Contract contract_ = Contract::V3;
+
+  // V4 buffers: detection rows [300,10], query ids [300], relation and
+  // successor matrices [300,300], plus page warp parameters [5].
+  CudaPtr<float> d_v4_out0_;
+  CudaPtr<int64_t> d_v4_out2_;
+  CudaPtr<float> d_v4_out3_;
+  CudaPtr<float> d_v4_out4_;
+  CudaPtr<float> d_v4_out5_;
+  CudaHostPtr<float> h_v4_out0_;
+  CudaHostPtr<int64_t> h_v4_out2_;
+  CudaHostPtr<float> h_v4_out3_;
+  CudaHostPtr<float> h_v4_out4_;
+  CudaHostPtr<float> h_v4_out5_;
+
+  // V4 output names. V3 names remain in name_out0_/name_out1_/name_out2_.
+  std::string name_v4_out0_, name_v4_out2_, name_v4_out3_, name_v4_out4_, name_v4_out5_;
+
   // Cached tensor names (paddle2onnx may emit them in any order).
+
   std::string name_image_;
   std::string name_im_shape_;
   std::string name_scale_factor_;

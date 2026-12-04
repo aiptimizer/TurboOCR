@@ -86,16 +86,13 @@ std::string get_cached_engine_path(const std::string &onnx_path,
   CUDA_CHECK(cudaDriverGetVersion(&cuda_driver));
   CUDA_CHECK(cudaRuntimeGetVersion(&cuda_runtime));
 
-  // Cache key includes: onnx identity, TRT version, GPU arch, and profile version.
-  // Bump kProfileVersion when optimization profiles change for det/rec/cls.
-  // Adding a NEW model type (e.g. "layout") does NOT require a bump because
-  // the cache key includes `type` — new types live in their own hash space.
+  // Cache key includes: ONNX identity, TRT version, GPU arch, and profile version.
+  // Bump kProfileVersion when optimization profiles change. The V4 layout
+  // profile is deliberately batch-1 on 6-GiB cards, so its model identity is
+  // also included explicitly below.
   // 2026-04-26: bumped because the det profile MAX now tracks DET_MAX_SIDE.
   // 2026-06-15: v5->v6 det/rec swap — v5 engines are not reusable; bump
   // invalidates them belt-and-suspenders over the path+size+mtime key.
-  // The det profile MAX follows the per-model effective max-side (default
-  // 1280); the `:dms` suffix below separates engines built at different
-  // effective max-sides by hash, so a max-side change needs no bump.
   static constexpr int kProfileVersion = 20260615;
 
   auto key = "v" + std::to_string(kProfileVersion) + ":" + type + ":" +
@@ -118,10 +115,17 @@ std::string get_cached_engine_path(const std::string &onnx_path,
   // no rebuild is triggered on upgrade.
   if (type == "rec" && TrtEngine::graphs_enabled())
     key += ":gp12aux0";
+  if (type.compare("layout") == 0) {
+    // Separate plans built with the adaptive V3/V4 profile logic from older
+    // layout plans. V4 is constrained to batch 1 on the 6-GiB deployment;
+    // V3 retains its historical batch range.
+    key += ":layout-profile-v2";
+  }
   // TRT_OPT_LEVEL changes which kernels TensorRT picks, so the produced
   // engine differs. Operators that toggle the level get separate cached
   // engines instead of silently reusing a stale one.
   key += ":opt" + std::to_string(detail::read_trt_opt_level());
+
   auto hash = std::hash<std::string>{}(key);
 
   return cache_dir + "/" + type + "_" + std::to_string(hash) + ".trt";

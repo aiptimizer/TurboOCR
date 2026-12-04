@@ -63,7 +63,7 @@ it is also the **best** tier (medium underperforms tiny on dense/handwritten pag
 "fast" tier**; the three tiers are `tiny` / `small` / `medium`, selected by `OCR_MODEL`. The exact stack
 per configuration:
 
-- **text** (every row): `det_tiny` + `rec_tiny` + `cls` (PP-LCNet angle) + layout (PP-DocLayoutV3)
+- **text** (every row): `det_tiny` + `rec_tiny` + `cls` (PP-LCNet angle) + layout. The recorded benchmark numbers in this document used PP-DocLayoutV3; the current default is PP-DocLayoutV4.
 - **+ table (local)**: single SLANet-Plus encoder (GPU) + host GRU decoder
 - **+ formula (local)**: PP-FormulaNet-S via the **`ppformulanet_s`** in-process ORT-CUDA-13 backend
 - **+ VL (hybrid or VL-only)**: **PaddleOCR-VL-1.6-0.9B** on vLLM — table/formula region crops in the
@@ -72,13 +72,15 @@ per configuration:
 Always-on = text path (det+rec+cls). Everything else is optional. Per-model detail lives in
 [`docs/models/`](models/); this is the inventory.
 
+> The accuracy/speed rows below were collected with PP-DocLayoutV3 before the V4 default switch; they are not V4 measurements.
+
 | stage | model (file) | architecture | size | selection | on by default |
 |---|---|---|---|---|---|
 | text detection | `models/det_tiny.onnx` (·_small 9.5 MB ·`det` 60 MB) | PP-OCRv6 DBNet | 1.7 MB | `OCR_MODEL` tier | **yes** |
 | text recognition | `models/rec_tiny.onnx` (·_small 21 MB · `rec` 74 MB) | PP-OCRv6 SVTR | 4.3 MB | `OCR_MODEL` tier | **yes** |
 | angle classify | `models/cls.onnx` | PP-LCNet | 1.0 MB | `DISABLE_ANGLE_CLS` | yes |
 | doc orientation | `models/doc_ori.onnx` | PP-LCNet | 6.5 MB | file present | yes |
-| layout | `models/layout/layout.onnx` | PP-DocLayoutV3 (RT-DETR-L) | 124 MB | `DISABLE_LAYOUT` | yes |
+| layout | `models/layout/layout.onnx` | PP-DocLayoutV4 (RT-DETR, quads + D²RO) | 131 MiB | `DISABLE_LAYOUT` | yes |
 | table (local) | `slanext_encoder/SLANeXt_wired_encoder.onnx` + `_decoder.bin` + `_dict_infer.txt` | SLANet-Plus enc(GPU)+GRU dec(host) | 5.3 + 2.1 MB | `TABLE_BACKEND=slanext` | opt-in |
 | formula (local) | `formula/ppformulanet_s/fast/{encoder,prep,step_batched}.onnx` (GPU) · `inference_trt.onnx` (CPU build) + `tokenizer.json` | PP-FormulaNet-S (in-process ORT-CUDA-13, FAST split graphs) | 227 MB (fast) | `FORMULA_BACKEND=ppformulanet_s` (NOT inert `formulanet`) | opt-in |
 | table / formula (external) | **PaddleOCR-VL-1.6-0.9B** (`models/vlm/paddleocr_vl_1_6`) on vLLM | VLM | 1.8 GB | `kind:openai` routing | opt-in |

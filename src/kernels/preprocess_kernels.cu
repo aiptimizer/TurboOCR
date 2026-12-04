@@ -96,7 +96,8 @@ void cuda_fused_resize_normalize_det(const GpuImage &src, float *dst_chw,
   CUDA_CHECK(cudaGetLastError());
 }
 
-// --- Fused Resize + Normalize for PP-DocLayoutV3 ---
+// Fused Resize + Normalize for PP-DocLayoutV3/V4. The V4 path consumes RGB;
+// the V3 path retains its original BGR preprocessing.
 // Same kernel as det, but with mean=[0,0,0] and std=[1,1,1]. The model's
 // inference.yml specifies `NormalizeImage {mean: [0,0,0], std: [1,1,1],
 // norm_type: none}` + `Permute`, which is exactly `pixel / 255` in CHW order.
@@ -118,6 +119,39 @@ void cuda_fused_resize_normalize_layout(const GpuImage &src, float *dst_chw,
       0.0f, 0.0f, 0.0f,       // mean
       1.0f, 1.0f, 1.0f,       // inv_std (== 1)
       1.0f / 255.0f);         // inv_255 → pixel/255
+  CUDA_CHECK(cudaGetLastError());
+}
+
+__global__ __launch_bounds__(256)
+void fused_resize_normalize_chw_rgb_kernel(
+    const uchar3 * __restrict__ src, int src_h, int src_w, int src_step,
+    float * __restrict__ dst_chw, int dst_h, int dst_w,
+    float scale_x, float scale_y) {
+  int dx = blockIdx.x * blockDim.x + threadIdx.x;
+  int dy = blockIdx.y * blockDim.y + threadIdx.y;
+  if (dx >= dst_w || dy >= dst_h) return;
+  float3 bgr = bilinear_sample_bgr((const unsigned char *)src, src_h, src_w,
+                                    src_step, scale_x, scale_y, dx, dy);
+  int idx = dy * dst_w + dx;
+  int plane = dst_h * dst_w;
+  // V4's inference.yml says BGR -> RGB, /255, CHW.
+  dst_chw[0 * plane + idx] = bgr.z * (1.0f / 255.0f);
+  dst_chw[1 * plane + idx] = bgr.y * (1.0f / 255.0f);
+  dst_chw[2 * plane + idx] = bgr.x * (1.0f / 255.0f);
+}
+
+void cuda_fused_resize_normalize_layout_rgb(const GpuImage &src,
+                                            float *dst_chw,
+                                            int dst_w, int dst_h,
+                                            cudaStream_t stream) {
+  const float scale_x = static_cast<float>(src.cols) / dst_w;
+  const float scale_y = static_cast<float>(src.rows) / dst_h;
+  dim3 block(32, 8);
+  dim3 grid((dst_w + block.x - 1) / block.x,
+            (dst_h + block.y - 1) / block.y);
+  fused_resize_normalize_chw_rgb_kernel<<<grid, block, 0, stream>>>(
+      (const uchar3 *)src.data, src.rows, src.cols, (int)src.step,
+      dst_chw, dst_h, dst_w, scale_x, scale_y);
   CUDA_CHECK(cudaGetLastError());
 }
 

@@ -9,7 +9,8 @@
 
 namespace turbo_ocr::layout {
 
-/// CPU layout detection using ONNX Runtime (PP-DocLayoutV3).
+/// CPU layout detection using ONNX Runtime (PP-DocLayoutV4 by default;
+/// PP-DocLayoutV3 remains contract-compatible).
 /// Drop-in replacement for PaddleLayout when no GPU is available.
 class CpuPaddleLayout {
 public:

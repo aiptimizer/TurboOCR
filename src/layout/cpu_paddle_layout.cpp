@@ -11,6 +11,7 @@
 #include <opencv2/imgproc.hpp>
 
 #include "turbo_ocr/layout/layout_postfilter.h"
+#include "turbo_ocr/layout/order/v4_order_decode.h"
 
 namespace turbo_ocr::layout {
 
@@ -53,6 +54,7 @@ struct CpuPaddleLayout::Impl {
   // Session::Run reads them read-only, so they stay valid across calls as long
   // as the backing buffers don't move (they never do).
   std::vector<Ort::Value> input_tensors;
+  bool is_v4 = false;
 
   void resolve_io() {
     const size_t ni = session->GetInputCount();
@@ -71,6 +73,12 @@ struct CpuPaddleLayout::Impl {
     for (const auto &s : input_name_storage) input_names.push_back(s.c_str());
     output_names.reserve(no);
     for (const auto &s : output_name_storage) output_names.push_back(s.c_str());
+    for (const auto &name : output_name_storage) {
+      Ort::TypeInfo info = session->GetOutputTypeInfo(
+          static_cast<size_t>(&name - output_name_storage.data()));
+      auto shape = info.GetTensorTypeAndShapeInfo().GetShape();
+      if (shape.size() == 2 && shape[1] == 10) is_v4 = true;
+    }
 
     // Map each input slot to a role (same rule the per-call loop used before:
     // any name containing "image" is the image tensor; exact "im_shape" /
@@ -161,19 +169,24 @@ std::vector<LayoutBox> CpuPaddleLayout::run(const cv::Mat &img,
   const int orig_h = img.rows;
   const int orig_w = img.cols;
 
-  // 1. Preprocess: resize to 800x800, normalize to [0,1], CHW. Writes straight
-  //    into the persistent CHW staging buffer that the cached image tensor
-  //    already views — no reallocation, no extra copy.
+  // 1. Preprocess: resize to 800x800, normalize to [0,1], CHW. V4's
+  // inference.yml uses RGB; V3 retains historical BGR ordering.
   cv::resize(img, im.resized, cv::Size(kInputSize, kInputSize));
 
   constexpr int plane = kInputSize * kInputSize;
   cv::split(im.resized, im.bgr);
-  cv::Mat p_b(kInputSize, kInputSize, CV_32F, im.input_chw.data());
-  cv::Mat p_g(kInputSize, kInputSize, CV_32F, im.input_chw.data() + plane);
-  cv::Mat p_r(kInputSize, kInputSize, CV_32F, im.input_chw.data() + 2 * plane);
-  im.bgr[0].convertTo(p_b, CV_32F, 1.0 / 255.0); // B
-  im.bgr[1].convertTo(p_g, CV_32F, 1.0 / 255.0); // G
-  im.bgr[2].convertTo(p_r, CV_32F, 1.0 / 255.0); // R
+  cv::Mat p0(kInputSize, kInputSize, CV_32F, im.input_chw.data());
+  cv::Mat p1(kInputSize, kInputSize, CV_32F, im.input_chw.data() + plane);
+  cv::Mat p2(kInputSize, kInputSize, CV_32F, im.input_chw.data() + 2 * plane);
+  if (im.is_v4) {
+    im.bgr[2].convertTo(p0, CV_32F, 1.0 / 255.0);
+    im.bgr[1].convertTo(p1, CV_32F, 1.0 / 255.0);
+    im.bgr[0].convertTo(p2, CV_32F, 1.0 / 255.0);
+  } else {
+    im.bgr[0].convertTo(p0, CV_32F, 1.0 / 255.0);
+    im.bgr[1].convertTo(p1, CV_32F, 1.0 / 255.0);
+    im.bgr[2].convertTo(p2, CV_32F, 1.0 / 255.0);
+  }
 
   // 2. Refresh metadata buffers in place: im_shape=[800,800],
   //    scale_factor=[800/h, 800/w]. The cached tensors view these arrays.
@@ -195,26 +208,42 @@ std::vector<LayoutBox> CpuPaddleLayout::run(const cv::Mat &img,
     return out;
   }
 
-  // 4. Find the (N, 7) detection output.
-  const float *dets = nullptr;
+  // 4. Find the detection output. V3 uses (N,7); V4 uses six outputs
+  // including [N,10] quads, query IDs and S2R matrices.
+  const float *v3_dets = nullptr;
+  const float *v4_dets = nullptr;
+  const int64_t *v4_queries = nullptr;
+  const float *v4_rel = nullptr;
+  const float *v4_roor = nullptr;
   int n_rows = 0;
   for (auto &output : outputs) {
     const auto shape = output.GetTensorTypeAndShapeInfo().GetShape();
     if (shape.size() == 2 && shape[1] == 7) {
-      dets = output.GetTensorData<float>();
+      v3_dets = output.GetTensorData<float>();
       n_rows = static_cast<int>(shape[0]);
-      break;
+    } else if (shape.size() == 2 && shape[1] == 10) {
+      v4_dets = output.GetTensorData<float>();
+      n_rows = static_cast<int>(shape[0]);
+    } else if (shape.size() == 2 && shape[1] == kMaxDetections &&
+               output.GetTensorTypeAndShapeInfo().GetElementType() == ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64) {
+      v4_queries = output.GetTensorData<int64_t>();
+    } else if (shape.size() == 3 && shape[1] == kMaxDetections && shape[2] == kMaxDetections) {
+      if (!v4_rel) v4_rel = output.GetTensorData<float>();
+      else v4_roor = output.GetTensorData<float>();
     }
   }
+  if (v4_dets) {
+    if (n_rows <= 0) return out;
+    n_rows = std::min(n_rows, kMaxDetections);
+    return decode_v4_layout(v4_dets, n_rows, v4_queries, v4_rel, v4_roor,
+                            orig_h, orig_w, score_threshold, kMaxDetections);
+  }
+  const float *dets = v3_dets;
   if (!dets) {
-    // No (N,7) tensor among the outputs = unexpected model output, not a
-    // genuinely empty page. Fail loud rather than return an empty layout that
-    // reads as "clean" downstream (no-silent-failure).
-    std::cerr << "[cpu_layout] model produced no (N,7) detection output; "
-                 "returning empty layout — check the layout model\n";
+    std::cerr << "[cpu_layout] model produced no (N,7) or (N,10) detection output; returning empty layout\n";
     return out;
   }
-  if (n_rows <= 0) return out; // genuinely zero detections — fine
+  if (n_rows <= 0) return out;
   n_rows = std::min(n_rows, kMaxDetections);
 
   // 5. Decode detections.

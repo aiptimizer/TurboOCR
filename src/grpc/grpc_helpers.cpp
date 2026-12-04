@@ -49,8 +49,9 @@ grpc_check_layout_request(grpc::ServerContext *ctx, bool req_layout,
     return grpc_error(ctx, grpc::StatusCode::INVALID_ARGUMENT,
                       "LAYOUT_DISABLED",
                       "Layout requested but the layout model is not loaded. "
-                      "Either models/layout/layout.onnx is missing from the "
-                      "image, or the server was started with DISABLE_LAYOUT=1.");
+                      "Either models/layout/layout.onnx (PP-DocLayoutV4) is "
+                      "missing from the image, or the server was started with "
+                      "DISABLE_LAYOUT=1.");
   }
   if (req_reading_order && !layout_available) {
     // `req_reading_order` here folds in reading_order/as_blocks/tables/formulas

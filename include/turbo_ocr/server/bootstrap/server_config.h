@@ -98,6 +98,9 @@ struct ServerConfig {
   // ---- Model paths ----
   std::string det_onnx;
   std::string cls_onnx;
+  // PP-DocLayoutV4 (RT-DETR, fixed 800x800) is the default layout model.
+  // It returns text/table/formula regions, quadrilaterals and native reading order.
+  // V3 remains selectable through LAYOUT_ONNX when compatibility is required.
   std::string layout_onnx = "models/layout/layout.onnx";
   std::optional<std::string> layout_trt;
   // Document-orientation model (PP-LCNet_x1_0_doc_ori) for /ocr/pdf?autorotate=1.

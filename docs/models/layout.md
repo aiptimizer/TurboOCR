@@ -1,18 +1,12 @@
 # Layout — `PaddleLayout`
 
-PP-DocLayoutV3 (RT-DETR-L variant) at fixed `800×800` input. Returns per-region
-classes and bounding boxes: text, title, table, figure, formula, list, header,
-footer, etc. This is what makes the *router* possible — without layout, the
-pipeline has no way to know which boxes go to the recognizer, which go to the
-table backend, and which go to the formula backend.
+PP-DocLayoutV4 (RT-DETR) at fixed `800×800` is now the default layout model. It returns per-region classes, bounding boxes and native reading order; the adapter also preserves its predicted quadrilaterals internally. This is what makes the *router* possible — without layout, the pipeline has no way to know which boxes go to the recognizer, which go to the table backend, and which go to the formula backend.
+
+The implementation keeps the V3/V4 contract-specific preprocessing and decoding paths separate; V3 remains available for compatibility through `LAYOUT_ONNX` or `LAYOUT_TRT`.
 
 ## Why this design — the split `enqueue` / `collect`
 
-PP-DocLayoutV3 is a DETR-family model with **data-dependent output shape**:
-the count of valid detections is only known after execute completes. A naïve
-implementation would call `getTensorShape()` mid-pipeline, which on TRT 10.x
-forces an implicit GPU sync that stalls the worker thread and kills the
-overlap with `PaddleRec`.
+PP-DocLayoutV3 is a DETR-family compatibility path with **data-dependent output shape**. The default PP-DocLayoutV4 path uses the same split `enqueue` / `collect` architecture, but decodes quadrilaterals and D²RO relations.
 
 The header comment on `PaddleLayout`
 ([`include/turbo_ocr/layout/paddle_layout.h:14-31`](https://github.com/aiptimizer/TurboOCR/blob/main/include/turbo_ocr/layout/paddle_layout.h))
@@ -24,7 +18,7 @@ spells out the contract:
 > 1. `enqueue(...)` — async preprocess + H2D + TRT execute + D2H, plus an
 >    event record at the tail of the D2H.
 > 2. `collect(...)` — blocks on that event, then CPU-decodes the
->    `(N, 7)` detection rows.
+>    model-specific detection rows (`[M,10]` for V4, `[N,7]` for V3).
 
 Because rec on `rec_stream_` already drains the layout stream's event by the
 time `collect()` runs, the wait is a no-op in the common path — layout adds
@@ -34,11 +28,11 @@ zero wall-clock to the text-only invariant.
 
 | Field | Value |
 | --- | --- |
-| ONNX path | `models/layout/layout.onnx` (PP-DocLayoutV3, RT-DETR-L) |
+| ONNX path | `models/layout/layout.onnx` (PP-DocLayoutV4, RT-DETR) |
 | Engine cache key | `layout_<gpu>_<trt_version>.plan` |
 | Inputs | `image : (1, 3, 800, 800)` float32 · `im_shape : (1, 2)` float32 · `scale_factor : (1, 2)` float32 |
-| Dynamic profile | batch 1/1/8 (only batch 1 used in v1) |
-| Outputs | `(-1, 7)` detection tensor `[class_id, score, xmin, ymin, xmax, ymax, read_order]` · `(B,)` count · `(N, 200, 200)` mask (allocated and ignored — TRT requires an address) |
+| Dynamic profile | batch 1/1/8 in the model contract; production 6-GiB GPU deployments should use a fixed batch-1 engine |
+| Outputs | V4: `[M,10]` quadrilateral rows + count + query IDs + global/successor order matrices + deformation head; V3 fallback: `(-1,7)` rows + count + mask |
 | Precision | FP16 |
 | Max queries | `kMaxDetections = 300` ([`paddle_layout.h:60`](https://github.com/aiptimizer/TurboOCR/blob/main/include/turbo_ocr/layout/paddle_layout.h)) |
 | Score threshold | caller-supplied; default `0.3` ([`paddle_layout.h:55`](https://github.com/aiptimizer/TurboOCR/blob/main/include/turbo_ocr/layout/paddle_layout.h)) |
@@ -52,11 +46,10 @@ this out explicitly.
 
 ## Class taxonomy
 
-`class_id` indexes the 25-class PP-DocLayoutV3 label list, defined as
+`class_id` indexes the 25-class PP-DocLayoutV4 label list, defined as
 `kLayoutLabels` in
-[`layout_types.h:19-27`](https://github.com/aiptimizer/TurboOCR/blob/main/include/turbo_ocr/layout/layout_types.h).
-Order matches `PP-DocLayoutV3/inference.yml` `label_list`, so the index is the
-model's raw class output:
+[`layout_types.h:19-27`](https://github.com/ManaSiWibi/TurboOCR/blob/main/include/turbo_ocr/layout/layout_types.h).
+V3 uses the same class IDs, so router destinations and table/formula dispatch remain compatible.
 
 | ID | Label | ID | Label | ID | Label |
 | --- | --- | --- | --- | --- | --- |
